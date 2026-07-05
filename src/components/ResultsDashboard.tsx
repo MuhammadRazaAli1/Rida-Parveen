@@ -7,15 +7,31 @@ interface ResultsDashboardProps {
 }
 
 export default function ResultsDashboard({ plan, onReset }: ResultsDashboardProps) {
-  const { profile, investorType, riskLabel, summary, allocation, picks, projectedGrowth, actionPlan, tips, warnings } =
-    plan
+  const {
+    profile,
+    countryName,
+    countryFlag,
+    currencyCode,
+    investorType,
+    riskLabel,
+    summary,
+    allocation,
+    picks,
+    projectedGrowth,
+    actionPlan,
+    tips,
+    warnings,
+  } = plan
   const firstName = profile.name.split(' ')[0]
+  const fmt = (amount: number) => formatCurrency(amount, profile.countryCode)
 
   return (
     <div className="space-y-8 animate-fade-up">
-      {/* Header */}
       <div className="rounded-2xl border border-slate-700/60 bg-gradient-to-br from-slate-800/80 to-slate-900/80 p-6 sm:p-8">
         <div className="mb-4 flex flex-wrap items-center gap-3">
+          <span className="rounded-full bg-slate-700/60 px-3 py-1 text-xs font-semibold text-slate-300">
+            {countryFlag} {countryName} · {currencyCode}
+          </span>
           <span className="rounded-full bg-gold-400/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold-400">
             {investorType}
           </span>
@@ -29,11 +45,13 @@ export default function ResultsDashboard({ plan, onReset }: ResultsDashboardProp
         <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-300">{summary}</p>
       </div>
 
-      {/* Growth Projection */}
       <section>
-        <h3 className="mb-4 text-lg font-semibold text-white">Projected Portfolio Growth</h3>
+        <h3 className="mb-4 text-lg font-semibold text-white">
+          Projected Portfolio Growth ({currencyCode})
+        </h3>
         <p className="mb-4 text-sm text-slate-400">
-          Based on an estimated {projectedGrowth.annualReturn}% annual return (historical average, not guaranteed).
+          Based on an estimated {projectedGrowth.annualReturn}% annual return (historical average, not
+          guaranteed). All amounts in {currencyCode}.
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
           {[
@@ -46,16 +64,13 @@ export default function ResultsDashboard({ plan, onReset }: ResultsDashboardProp
               className="rounded-xl border border-slate-700/60 bg-slate-800/50 p-5 text-center"
             >
               <p className="text-sm text-slate-400">{item.label}</p>
-              <p className="mt-1 font-serif text-2xl text-emerald-400">{formatCurrency(item.value)}</p>
-              <p className="mt-1 text-xs text-slate-500">
-                from {formatCurrency(profile.capital)}
-              </p>
+              <p className="mt-1 font-serif text-2xl text-emerald-400">{fmt(item.value)}</p>
+              <p className="mt-1 text-xs text-slate-500">from {fmt(profile.capital)}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Asset Allocation */}
       <section>
         <h3 className="mb-4 text-lg font-semibold text-white">Recommended Asset Allocation</h3>
         <div className="mb-4 flex h-4 overflow-hidden rounded-full">
@@ -91,9 +106,10 @@ export default function ResultsDashboard({ plan, onReset }: ResultsDashboardProp
         </div>
       </section>
 
-      {/* Investment Picks */}
       <section>
-        <h3 className="mb-4 text-lg font-semibold text-white">Suggested Investments</h3>
+        <h3 className="mb-4 text-lg font-semibold text-white">
+          Suggested Investments for {countryName}
+        </h3>
         <div className="space-y-3">
           {picks.map((pick) => (
             <div
@@ -108,7 +124,7 @@ export default function ResultsDashboard({ plan, onReset }: ResultsDashboardProp
                   <h4 className="mt-0.5 font-semibold text-white">{pick.name}</h4>
                 </div>
                 <span className="rounded-lg bg-slate-700/60 px-2.5 py-1 text-xs text-slate-300">
-                  Min. {formatCurrency(pick.minAmount)}
+                  Min. {fmt(pick.minAmount)}
                 </span>
               </div>
               <p className="mt-2 text-sm leading-relaxed text-slate-400">{pick.rationale}</p>
@@ -117,7 +133,6 @@ export default function ResultsDashboard({ plan, onReset }: ResultsDashboardProp
         </div>
       </section>
 
-      {/* Action Plan */}
       <section>
         <h3 className="mb-4 text-lg font-semibold text-white">Your Step-by-Step Action Plan</h3>
         <div className="relative space-y-0">
@@ -144,7 +159,6 @@ export default function ResultsDashboard({ plan, onReset }: ResultsDashboardProp
         </div>
       </section>
 
-      {/* Tips */}
       <section>
         <h3 className="mb-4 text-lg font-semibold text-white">Pro Tips</h3>
         <ul className="space-y-2">
@@ -160,7 +174,6 @@ export default function ResultsDashboard({ plan, onReset }: ResultsDashboardProp
         </ul>
       </section>
 
-      {/* Warnings */}
       <section>
         <h3 className="mb-4 text-lg font-semibold text-white">Important Disclaimers</h3>
         <ul className="space-y-2">

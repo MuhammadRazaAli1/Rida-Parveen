@@ -21,8 +21,8 @@ export default function App() {
             Wealth<span className="text-gold-400">Path</span> Advisor
           </h1>
           <p className="mx-auto mt-4 max-w-lg text-base leading-relaxed text-slate-400">
-            Tell us about yourself — your age, risk appetite, and available capital — and we'll build a
-            tailored investment roadmap to help you start building wealth.
+            Tell us about yourself — your country, age, risk appetite, and available capital — and we'll
+            build a tailored investment roadmap in your local currency.
           </p>
         </div>
       </header>

@@ -5,6 +5,7 @@ export interface UserProfile {
   age: number
   risk: RiskLevel
   capital: number
+  countryCode: string
 }
 
 export interface AssetAllocation {
@@ -30,6 +31,9 @@ export interface ActionStep {
 
 export interface AdvisorPlan {
   profile: UserProfile
+  countryName: string
+  countryFlag: string
+  currencyCode: string
   riskLabel: string
   investorType: string
   summary: string

@@ -4,8 +4,9 @@ A full-featured investment advisor web app that collects a user's profile and ge
 
 ## Features
 
-- **User intake form** — name, age, risk tolerance (conservative / moderate / aggressive), and available capital
-- **Personalized asset allocation** — risk- and age-adjusted portfolio split with visual breakdown
+- **User intake form** — name, country, age, risk tolerance (conservative / moderate / aggressive), and available capital in local currency
+- **Multi-country support** — 15 countries with local currencies (PKR, INR, USD, GBP, AED, SAR, BDT, CAD, AUD, EUR, MYR, NGN, ZAR, TRY, IDR)
+- **Country-specific plans** — localized investment picks, brokerages, and action steps per country
 - **Investment recommendations** — specific picks based on capital and risk profile
 - **Growth projections** — estimated portfolio value at 1, 5, and 10 years
 - **Step-by-step action plan** — phased roadmap from emergency fund to long-term wealth building

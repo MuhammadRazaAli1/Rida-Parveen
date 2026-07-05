@@ -6,6 +6,7 @@ import type {
   RiskLevel,
   UserProfile,
 } from '../types'
+import { formatMoney, getCountryByCode, type CountryConfig } from './countries'
 
 const RISK_LABELS: Record<RiskLevel, string> = {
   conservative: 'Conservative',
@@ -35,11 +36,15 @@ const BASE_ALLOCATIONS: Record<RiskLevel, Omit<AssetAllocation, 'description'>[]
 }
 
 const ALLOCATION_DESCRIPTIONS: Record<string, string> = {
-  'Bonds & Fixed Income': 'Stable returns with lower volatility — government bonds, corporate bonds, bond ETFs.',
-  'Index Funds / ETFs': 'Broad market exposure at low cost — S&P 500, total market, or sector ETFs.',
+  'Bonds & Fixed Income':
+    'Stable returns with lower volatility — government bonds, sukuk, corporate bonds, or bond funds.',
+  'Index Funds / ETFs':
+    'Broad market exposure at low cost — index mutual funds, ETFs, or unit trusts.',
   Stocks: 'Individual company shares for higher growth potential with more risk.',
-  'Cash & Savings': 'Emergency buffer in high-yield savings accounts or money market funds.',
-  'Growth / Sector Funds': 'Targeted exposure to high-growth sectors like technology, healthcare, or emerging markets.',
+  'Cash & Savings':
+    'Emergency buffer in savings accounts, fixed deposits, or money market funds.',
+  'Growth / Sector Funds':
+    'Targeted exposure to high-growth sectors like technology, healthcare, or emerging markets.',
 }
 
 function adjustForAge(allocations: Omit<AssetAllocation, 'description'>[], age: number) {
@@ -60,17 +65,21 @@ function adjustForAge(allocations: Omit<AssetAllocation, 'description'>[], age: 
     }
   }
   const total = adjusted.reduce((sum, a) => sum + a.percentage, 0)
-  if (total !== 100) {
-    adjusted[0].percentage += 100 - total
-  }
+  if (total !== 100) adjusted[0].percentage += 100 - total
   return adjusted
 }
 
-function getInvestorType(age: number, risk: RiskLevel, capital: number): string {
+function getInvestorType(
+  age: number,
+  risk: RiskLevel,
+  capital: number,
+  country: CountryConfig,
+): string {
+  const t = country.thresholds
   if (age < 30 && risk === 'aggressive') return 'Growth Builder'
-  if (age < 35 && capital < 5000) return 'Early Starter'
+  if (age < 35 && capital < t.earlyStarter) return 'Early Starter'
   if (age >= 50 && risk === 'conservative') return 'Capital Preserver'
-  if (capital >= 100000) return 'Wealth Optimizer'
+  if (capital >= t.wealthOptimizer) return 'Wealth Optimizer'
   if (risk === 'moderate') return 'Balanced Investor'
   return 'Strategic Investor'
 }
@@ -96,99 +105,221 @@ function projectGrowth(capital: number, annualReturn: number) {
   }
 }
 
-function getPicks(risk: RiskLevel, capital: number): InvestmentPick[] {
+function getCountryPicks(
+  risk: RiskLevel,
+  capital: number,
+  country: CountryConfig,
+): InvestmentPick[] {
+  const t = country.thresholds
   const picks: InvestmentPick[] = []
 
-  if (capital >= 500) {
-    picks.push({
-      name: 'Broad Market ETF (e.g. VTI, SPY)',
-      category: 'Index Fund',
-      rationale: 'Low-cost diversification across thousands of companies. Ideal foundation for any portfolio.',
-      minAmount: 100,
-    })
+  const countryPicks: Record<string, () => void> = {
+    PK: () => {
+      if (capital < t.lowCapital) {
+        picks.push({
+          name: 'Micro-Savings App (e.g. Finja, Nayapay)',
+          category: 'Starter Platform',
+          rationale: `Start with as little as ${formatMoney(t.microInvest, country)}. Automate small weekly contributions to build the investing habit.`,
+          minAmount: t.microInvest,
+        })
+      }
+      if (capital >= t.microInvest) {
+        picks.push({
+          name: 'Shariah / Conventional Mutual Fund',
+          category: 'Mutual Fund',
+          rationale: 'Diversified fund managed by professionals — Meezan, Al Meezan, or UBL funds are popular choices.',
+          minAmount: t.microInvest,
+        })
+      }
+      if (risk === 'conservative' || risk === 'moderate') {
+        picks.push({
+          name: 'Behbood Savings Certificates / NSS',
+          category: 'Fixed Income',
+          rationale: 'Government-backed savings with fixed returns. Very low risk, ideal for conservative investors.',
+          minAmount: t.mediumCapital,
+        })
+      }
+      if (risk === 'moderate' || risk === 'aggressive') {
+        picks.push({
+          name: `${country.stockExchange} Blue-Chip Stocks`,
+          category: 'Equities',
+          rationale: 'Invest in established companies like OGDC, HBL, or Lucky Cement for long-term growth.',
+          minAmount: t.lowCapital,
+        })
+      }
+      if (risk === 'aggressive' && capital >= t.highCapital) {
+        picks.push({
+          name: 'Sector ETFs / Growth Stocks on PSX',
+          category: 'Growth',
+          rationale: 'Target high-growth sectors like IT, banking, or cement for higher return potential.',
+          minAmount: t.mediumCapital,
+        })
+      }
+      picks.push({
+        name: country.savingsProduct,
+        category: 'Cash Reserve',
+        rationale: 'Keep 3–6 months of expenses liquid before investing in riskier assets.',
+        minAmount: t.lowCapital,
+      })
+    },
+
+    IN: () => {
+      if (capital < t.lowCapital) {
+        picks.push({
+          name: 'SIP via Groww / Zerodha (as low as ₹500/month)',
+          category: 'Starter Platform',
+          rationale: 'Systematic Investment Plan lets you start small and invest regularly in mutual funds.',
+          minAmount: 500,
+        })
+      }
+      if (capital >= t.microInvest) {
+        picks.push({
+          name: 'Index Mutual Fund SIP (Nifty 50 / Sensex)',
+          category: 'Index Fund',
+          rationale: 'Low-cost exposure to India\'s top companies. Ideal long-term wealth builder.',
+          minAmount: t.microInvest,
+        })
+      }
+      if (risk === 'conservative' || risk === 'moderate') {
+        picks.push({
+          name: 'PPF (Public Provident Fund)',
+          category: 'Fixed Income',
+          rationale: 'Government-backed, tax-free returns (~7.1%). 15-year lock-in with partial withdrawal options.',
+          minAmount: 500,
+        })
+      }
+      if (risk === 'moderate' || risk === 'aggressive') {
+        picks.push({
+          name: `${country.stockExchange} Large-Cap Stocks`,
+          category: 'Equities',
+          rationale: 'Invest in established companies like Reliance, TCS, or HDFC Bank for steady growth.',
+          minAmount: t.lowCapital,
+        })
+      }
+      if (capital >= t.highCapital) {
+        picks.push({
+          name: 'ELSS Tax-Saving Mutual Fund',
+          category: 'Tax Saving',
+          rationale: 'Equity-linked savings scheme with Section 80C tax deduction up to ₹1.5 lakh/year.',
+          minAmount: t.mediumCapital,
+        })
+      }
+      picks.push({
+        name: country.savingsProduct,
+        category: 'Cash Reserve',
+        rationale: 'Maintain 3–6 months of expenses in a liquid savings or FD account.',
+        minAmount: t.lowCapital,
+      })
+    },
+
+    US: () => {
+      if (capital < t.lowCapital) {
+        picks.push({
+          name: 'Micro-Investing App (e.g. Acorns, Robinhood)',
+          category: 'Starter Platform',
+          rationale: 'Start with as little as $1. Automate weekly contributions to build the habit.',
+          minAmount: 1,
+        })
+      }
+      if (capital >= t.microInvest) {
+        picks.push({
+          name: 'Broad Market ETF (e.g. VTI, SPY)',
+          category: 'Index Fund',
+          rationale: 'Low-cost diversification across thousands of US companies.',
+          minAmount: t.microInvest,
+        })
+      }
+      if (risk === 'conservative' || risk === 'moderate') {
+        picks.push({
+          name: 'Government Bond ETF (e.g. BND, AGG)',
+          category: 'Fixed Income',
+          rationale: 'Steady income and reduced portfolio volatility.',
+          minAmount: t.lowCapital,
+        })
+      }
+      if (risk === 'moderate' || risk === 'aggressive') {
+        picks.push({
+          name: 'Growth Index Fund (e.g. QQQ, VUG)',
+          category: 'Growth',
+          rationale: 'Exposure to high-growth US tech and growth companies.',
+          minAmount: t.mediumCapital,
+        })
+      }
+      picks.push({
+        name: country.savingsProduct,
+        category: 'Cash Reserve',
+        rationale: 'Keep 3–6 months of expenses in a high-yield savings account.',
+        minAmount: t.lowCapital,
+      })
+    },
   }
 
-  if (risk === 'conservative' || risk === 'moderate') {
-    picks.push({
-      name: 'Government Bond ETF (e.g. BND, AGG)',
-      category: 'Fixed Income',
-      rationale: 'Provides steady income and reduces overall portfolio volatility.',
-      minAmount: 200,
-    })
-  }
+  const buildPicks = countryPicks[country.code] ?? countryPicks.US
+  buildPicks()
 
-  if (risk === 'moderate' || risk === 'aggressive') {
-    picks.push({
-      name: 'Growth Index Fund (e.g. QQQ, VUG)',
-      category: 'Growth',
-      rationale: 'Exposure to high-growth companies with strong long-term return potential.',
-      minAmount: 250,
-    })
-  }
-
-  if (risk === 'aggressive' && capital >= 2000) {
-    picks.push({
-      name: 'Emerging Markets ETF (e.g. VWO, IEMG)',
-      category: 'International',
-      rationale: 'Higher growth potential from developing economies — suitable for long time horizons.',
-      minAmount: 500,
-    })
-  }
-
-  picks.push({
-    name: 'High-Yield Savings Account',
-    category: 'Cash Reserve',
-    rationale: 'Keep 3–6 months of expenses liquid. Earn interest while maintaining instant access.',
-    minAmount: 500,
-  })
-
-  if (capital >= 10000) {
-    picks.push({
-      name: 'Dividend Aristocrat Stocks',
-      category: 'Income',
-      rationale: 'Companies with 25+ years of dividend growth — combines income with appreciation.',
-      minAmount: 1000,
-    })
-  }
-
-  if (capital < 1000) {
-    picks.unshift({
-      name: 'Micro-Investing App (e.g. Acorns, Robinhood)',
-      category: 'Starter Platform',
-      rationale: 'Start with as little as $1. Automate weekly contributions to build the habit.',
-      minAmount: 1,
-    })
+  if (picks.length === 0) {
+    picks.push(
+      {
+        name: `Local Index Fund / ETF via ${country.brokerages.split(',')[0]}`,
+        category: 'Index Fund',
+        rationale: 'Broad market exposure at low cost — the foundation of any portfolio.',
+        minAmount: t.microInvest,
+      },
+      {
+        name: country.savingsProduct,
+        category: 'Cash Reserve',
+        rationale: 'Keep 3–6 months of expenses liquid before investing in riskier assets.',
+        minAmount: t.lowCapital,
+      },
+    )
+    if (risk === 'conservative' || risk === 'moderate') {
+      picks.push({
+        name: 'Government Bonds / Fixed Deposit',
+        category: 'Fixed Income',
+        rationale: 'Stable returns with lower volatility — ideal for conservative allocation.',
+        minAmount: t.lowCapital,
+      })
+    }
+    if (risk === 'moderate' || risk === 'aggressive') {
+      picks.push({
+        name: `${country.stockExchange} Equities`,
+        category: 'Stocks',
+        rationale: `Invest in established companies listed on ${country.stockExchange} for long-term growth.`,
+        minAmount: t.mediumCapital,
+      })
+    }
   }
 
   return picks
 }
 
-function getActionPlan(profile: UserProfile): ActionStep[] {
+function getActionPlan(profile: UserProfile, country: CountryConfig): ActionStep[] {
   const { age, capital, risk } = profile
+  const t = country.thresholds
+  const fmt = (n: number) => formatMoney(n, country)
   const steps: ActionStep[] = []
 
   steps.push({
     phase: 'Phase 1',
     title: 'Build Your Safety Net',
     description:
-      capital < 5000
-        ? 'Before investing, save at least $1,000 in a separate emergency fund. This protects you from selling investments during unexpected expenses.'
-        : 'Ensure you have 3–6 months of living expenses in a high-yield savings account before allocating to riskier assets.',
+      capital < t.earlyStarter
+        ? `Before investing, save at least ${fmt(t.lowCapital)} in a separate emergency fund using a ${country.savingsProduct}. This protects you from selling investments during unexpected expenses.`
+        : `Ensure you have 3–6 months of living expenses in a ${country.savingsProduct} before allocating to riskier assets.`,
     timeline: 'Weeks 1–4',
   })
 
   steps.push({
     phase: 'Phase 2',
     title: 'Open Investment Accounts',
-    description:
-      'Open a brokerage account (Fidelity, Vanguard, or Charles Schwab). If under 50, also consider a Roth IRA for tax-free growth. Complete KYC verification and link your bank.',
+    description: `Open an account with ${country.brokerages}. Complete KYC verification, link your bank, and explore ${country.taxAccount} for tax-efficient investing.`,
     timeline: 'Week 2–3',
   })
 
   steps.push({
     phase: 'Phase 3',
     title: 'Execute Your Allocation',
-    description: `Deploy your $${capital.toLocaleString()} according to your ${RISK_LABELS[risk].toLowerCase()} allocation plan. Use dollar-cost averaging — invest equal amounts weekly or monthly rather than all at once.`,
+    description: `Deploy your ${fmt(capital)} according to your ${RISK_LABELS[risk].toLowerCase()} allocation plan on ${country.stockExchange}. Use rupee-cost / dollar-cost averaging — invest equal amounts weekly or monthly rather than all at once.`,
     timeline: 'Month 1–2',
   })
 
@@ -204,16 +335,14 @@ function getActionPlan(profile: UserProfile): ActionStep[] {
     steps.push({
       phase: 'Phase 5',
       title: 'Accelerate Wealth Building',
-      description:
-        'Maximize employer 401(k) match if available. Consider side income streams and reinvest 50% of windfalls. Time is your biggest advantage — compound growth accelerates dramatically after year 10.',
+      description: `Maximize ${country.retirementScheme} contributions if available. Consider side income streams and reinvest 50% of windfalls. Time is your biggest advantage — compound growth accelerates dramatically after year 10.`,
       timeline: 'Years 2–10',
     })
   } else if (age >= 50) {
     steps.push({
       phase: 'Phase 5',
       title: 'Protect & Transition',
-      description:
-        'Gradually shift toward more conservative allocations as you approach retirement. Review estate planning, consider catch-up IRA contributions ($7,500 extra annually if 50+), and ensure adequate insurance coverage.',
+      description: `Gradually shift toward more conservative allocations as you approach retirement. Review ${country.retirementScheme}, increase catch-up contributions if eligible, and ensure adequate insurance coverage.`,
       timeline: 'Years 2–10',
     })
   }
@@ -221,79 +350,89 @@ function getActionPlan(profile: UserProfile): ActionStep[] {
   return steps
 }
 
-function getTips(profile: UserProfile): string[] {
+function getTips(profile: UserProfile, country: CountryConfig): string[] {
+  const t = country.thresholds
+  const fmt = (n: number) => formatMoney(n, country)
   const tips = [
     'Never invest money you need within the next 3 years.',
     'Diversification across asset classes reduces risk without sacrificing returns.',
     'Low-cost index funds consistently outperform most actively managed funds over 15+ years.',
     'Emotional decisions (panic selling, FOMO buying) are the #1 destroyer of returns.',
+    `Invest through regulated platforms licensed in ${country.name}.`,
   ]
 
   if (profile.age < 30) {
     tips.push('Your long time horizon means you can weather market downturns — stay invested.')
   }
-  if (profile.capital < 5000) {
-    tips.push('Consistency beats size: investing $100/month for 30 years beats a one-time $5,000 investment.')
+  if (profile.capital < t.earlyStarter) {
+    tips.push(
+      `Consistency beats size: investing ${fmt(Math.round(t.microInvest / 4))}/month for 30 years often beats a one-time ${fmt(t.earlyStarter)} investment.`,
+    )
   }
   if (profile.risk === 'aggressive') {
-    tips.push('Aggressive portfolios can drop 30–40% in bear markets. Only take this risk if you won\'t need the money for 10+ years.')
+    tips.push(
+      'Aggressive portfolios can drop 30–40% in bear markets. Only take this risk if you won\'t need the money for 10+ years.',
+    )
   }
 
   return tips
 }
 
-function getWarnings(profile: UserProfile): string[] {
+function getWarnings(profile: UserProfile, country: CountryConfig): string[] {
   const warnings = [
-    'This is educational guidance, not licensed financial advice. Consult a certified financial planner for personalized counsel.',
+    `This is educational guidance for ${country.name}, not licensed financial advice. Consult a certified financial planner for personalized counsel.`,
   ]
 
   if (profile.risk === 'aggressive' && profile.age > 55) {
     warnings.push('An aggressive strategy at your age carries significant sequence-of-returns risk near retirement.')
   }
-  if (profile.capital < 1000) {
-    warnings.push('With limited capital, prioritize building an emergency fund before investing in volatile assets.')
+  if (profile.capital < country.thresholds.lowCapital) {
+    warnings.push(
+      `With limited capital, prioritize building an emergency fund of at least ${formatMoney(country.thresholds.lowCapital, country)} before investing in volatile assets.`,
+    )
   }
 
   return warnings
 }
 
-function getSummary(profile: UserProfile, investorType: string): string {
+function getSummary(profile: UserProfile, investorType: string, country: CountryConfig): string {
   const { name, age, risk, capital } = profile
   const firstName = name.split(' ')[0]
   const horizon = age < 40 ? 'long' : age < 55 ? 'medium' : 'shorter'
   const riskWord = RISK_LABELS[risk].toLowerCase()
+  const fmt = formatMoney(capital, country)
 
-  return `${firstName}, as a ${investorType} with a ${riskWord} risk profile and $${capital.toLocaleString()} to invest, you have a ${horizon}-term horizon. Below is a tailored roadmap to start building wealth through disciplined, diversified investing.`
+  return `${firstName}, as a ${investorType} in ${country.name} with a ${riskWord} risk profile and ${fmt} to invest, you have a ${horizon}-term horizon. Below is a tailored roadmap in ${country.currency} to start building wealth through disciplined, diversified investing.`
 }
 
 export function generateAdvisorPlan(profile: UserProfile): AdvisorPlan {
+  const country = getCountryByCode(profile.countryCode)
   const rawAlloc = adjustForAge(BASE_ALLOCATIONS[profile.risk], profile.age)
   const allocation: AssetAllocation[] = rawAlloc.map((a) => ({
     ...a,
     description: ALLOCATION_DESCRIPTIONS[a.label] ?? 'Diversified investment vehicle.',
   }))
 
-  const investorType = getInvestorType(profile.age, profile.risk, profile.capital)
+  const investorType = getInvestorType(profile.age, profile.risk, profile.capital, country)
   const annualReturn = getAnnualReturn(profile.risk, profile.age)
 
   return {
     profile,
+    countryName: country.name,
+    countryFlag: country.flag,
+    currencyCode: country.currency,
     riskLabel: RISK_LABELS[profile.risk],
     investorType,
-    summary: getSummary(profile, investorType),
+    summary: getSummary(profile, investorType, country),
     allocation,
-    picks: getPicks(profile.risk, profile.capital),
+    picks: getCountryPicks(profile.risk, profile.capital, country),
     projectedGrowth: projectGrowth(profile.capital, annualReturn),
-    actionPlan: getActionPlan(profile),
-    tips: getTips(profile),
-    warnings: getWarnings(profile),
+    actionPlan: getActionPlan(profile, country),
+    tips: getTips(profile, country),
+    warnings: getWarnings(profile, country),
   }
 }
 
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(amount)
+export function formatCurrency(amount: number, countryCode: string): string {
+  return formatMoney(amount, getCountryByCode(countryCode))
 }

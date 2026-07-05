@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { RiskLevel, UserProfile } from '../types'
+import { COUNTRIES, DEFAULT_COUNTRY_CODE, formatMoney, getCountryByCode } from '../lib/countries'
 
 interface IntakeFormProps {
   onSubmit: (profile: UserProfile) => void
@@ -28,7 +29,10 @@ export default function IntakeForm({ onSubmit }: IntakeFormProps) {
   const [age, setAge] = useState('')
   const [risk, setRisk] = useState<RiskLevel>('moderate')
   const [capital, setCapital] = useState('')
+  const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE)
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  const country = getCountryByCode(countryCode)
 
   function validate(): boolean {
     const next: Record<string, string> = {}
@@ -38,8 +42,8 @@ export default function IntakeForm({ onSubmit }: IntakeFormProps) {
       next.age = 'Age must be between 18 and 100.'
     }
     const capitalNum = Number(capital)
-    if (!capital || isNaN(capitalNum) || capitalNum < 100) {
-      next.capital = 'Minimum investment amount is $100.'
+    if (!capital || isNaN(capitalNum) || capitalNum < country.minCapital) {
+      next.capital = `Minimum investment amount is ${formatMoney(country.minCapital, country)}.`
     }
     setErrors(next)
     return Object.keys(next).length === 0
@@ -53,6 +57,17 @@ export default function IntakeForm({ onSubmit }: IntakeFormProps) {
       age: Number(age),
       risk,
       capital: Number(capital),
+      countryCode,
+    })
+  }
+
+  function handleCountryChange(code: string) {
+    setCountryCode(code)
+    setCapital('')
+    setErrors((prev) => {
+      const next = { ...prev }
+      delete next.capital
+      return next
     })
   }
 
@@ -67,10 +82,31 @@ export default function IntakeForm({ onSubmit }: IntakeFormProps) {
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Sarah Johnson"
+          placeholder="e.g. Rida Parveen"
           className="w-full rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-3 text-white placeholder-slate-500 outline-none transition focus:border-gold-400 focus:ring-2 focus:ring-gold-400/20"
         />
         {errors.name && <p className="mt-1.5 text-sm text-red-400">{errors.name}</p>}
+      </div>
+
+      <div>
+        <label htmlFor="country" className="mb-2 block text-sm font-medium text-slate-300">
+          Country
+        </label>
+        <select
+          id="country"
+          value={countryCode}
+          onChange={(e) => handleCountryChange(e.target.value)}
+          className="w-full rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-3 text-white outline-none transition focus:border-gold-400 focus:ring-2 focus:ring-gold-400/20"
+        >
+          {COUNTRIES.map((c) => (
+            <option key={c.code} value={c.code} className="bg-slate-800">
+              {c.flag} {c.name} ({c.currency})
+            </option>
+          ))}
+        </select>
+        <p className="mt-1.5 text-xs text-slate-500">
+          Plan and amounts will be shown in {country.currency} ({country.name})
+        </p>
       </div>
 
       <div className="grid gap-6 sm:grid-cols-2">
@@ -93,19 +129,22 @@ export default function IntakeForm({ onSubmit }: IntakeFormProps) {
 
         <div>
           <label htmlFor="capital" className="mb-2 block text-sm font-medium text-slate-300">
-            Available Capital ($)
+            Available Capital ({country.currency})
           </label>
           <input
             id="capital"
             type="number"
-            min={100}
-            step={100}
+            min={country.minCapital}
+            step={country.minCapital >= 10000 ? 10000 : country.minCapital >= 1000 ? 1000 : 100}
             value={capital}
             onChange={(e) => setCapital(e.target.value)}
-            placeholder="e.g. 10000"
+            placeholder={`e.g. ${country.minCapital * 10}`}
             className="w-full rounded-xl border border-slate-700 bg-slate-800/60 px-4 py-3 text-white placeholder-slate-500 outline-none transition focus:border-gold-400 focus:ring-2 focus:ring-gold-400/20"
           />
           {errors.capital && <p className="mt-1.5 text-sm text-red-400">{errors.capital}</p>}
+          <p className="mt-1 text-xs text-slate-500">
+            Min: {formatMoney(country.minCapital, country)}
+          </p>
         </div>
       </div>
 
